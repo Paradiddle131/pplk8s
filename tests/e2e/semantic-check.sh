@@ -71,6 +71,13 @@ psql_dev -c "select 1" >/dev/null 2>&1 || docker compose -f "$REPO/platform/comp
 psql_dev <"$REPO/dbt/dev/fixture.sql" 2>&1 | grep -v NOTICE || true
 echo "ok: fixture loaded into $DB"
 
+# finance_daily validates the metrics on the time spine, so a stage of sales_elt has to build it; the build
+# below selects whole pipelines and would hide a model that no stage selects.
+dbt_ ls --quiet --select tag:sales,tag:bronze tag:sales,tag:silver tag:sales,tag:gold tag:sales,tag:exposed >"$OUT/stages.log" 2>&1 ||
+  { tail -30 "$OUT/stages.log" >&2; fail "dbt ls of sales_elt's stages"; }
+grep -qx "pplk8s.semantic.metricflow_time_spine" "$OUT/stages.log" || fail "no stage of sales_elt builds the time spine"
+echo "ok: a stage of sales_elt builds the time spine"
+
 # The time spine is tagged sales, so the sales build carries it; tlc has its own fixture and check.
 # The call labels are incremental and never fully refreshed: start them from an empty table each check.
 psql_dev -c "drop table if exists silver.call_transcript_labels, silver.call_golden_labels cascade" 2>&1 | grep -v NOTICE || true

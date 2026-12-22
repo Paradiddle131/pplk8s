@@ -107,7 +107,7 @@ A silver model in `models/silver/schema.yml` becomes a MetricFlow semantic model
 `models/semantic/semantic.yml` holds the metrics that combine semantic models (`net_revenue_eur`, `cost_per_lead_eur`, `cost_per_booking_eur`, `lead_to_booking_rate`).
 Each calculated field of the gold and exposed models is defined once, as a metric; the hand-written tables stay as the parity oracle.
 No metric sets `fill_nulls_with`, because dbt-core 1.12.6 drops it in this spec: a simple metric reads NULL, not 0, in a day or group where it has no rows, and `net_revenue_eur` coalesces its inputs.
-`metricflow_time_spine.sql` is the daily time spine (`semantic.time_spine`), tagged `sales` because the sales build owns it; `semantic_metrics.sql` (`semantic.metrics`) and `semantic_glossary.sql` (`semantic.glossary`) are tagged `sales` with it.
+`metricflow_time_spine.sql` is the daily time spine (`semantic.time_spine`), tagged `sales` because the sales build owns it and `silver` so that `sales_elt`'s silver stage builds it; `semantic_metrics.sql` (`semantic.metrics`) and `semantic_glossary.sql` (`semantic.glossary`) are tagged `sales` with it.
 
 Business terms that are not metrics (`Signup cohort`, `Channel`, `Market`, `Conversion`) are a glossary in `config.meta.glossary` on the silver model that holds the concept: each term has a description, synonyms, and the metrics and dimensions it maps to.
 A word users say for more than one metric (`Customers`, `Sales`) is a term whose description starts `Ambiguous on its own:` and whose metrics are its meanings, so an agent asks which one is meant ([`docs/agent-ready-warehouse.md`](../docs/agent-ready-warehouse.md)).
