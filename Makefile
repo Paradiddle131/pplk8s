@@ -318,6 +318,19 @@ AIRFLOW_OVERLAYS ?=
 airflow-up: services-up keda-up egress-up ## Deploy Airflow into namespace airflow (DAG_DELIVERY=git-sync|local, AIRFLOW_OVERLAYS=...)
 	platform/helm/airflow/deploy.sh $(addprefix -f ,$(AIRFLOW_OVERLAYS))
 
+.PHONY: tracing-up tracing-down
+# The traced images (platform/tracing): each is a normal one plus OpenTelemetry, tagged by both.
+traced = $(call image_ref,localhost:5001/$(1),traced,platform/tracing/$(1) -- $(2))
+tracing-up: services-up push airflow-image keda-up egress-up ## Redeploy EL Factory, dbt and Airflow with OpenTelemetry traces, kept in platform/tracing/spans (DAG_DELIVERY as in airflow-up)
+	$(call publish,$(call traced,el-factory,$(ELF_IMAGE)),--build-arg BASE=$(ELF_IMAGE) platform/tracing/el-factory,traced-el-factory)
+	$(call publish,$(call traced,dbt,$(DBT_IMAGE)),--build-arg BASE=$(DBT_IMAGE) platform/tracing/dbt,traced-dbt)
+	$(call publish,$(call traced,airflow,$(AIRFLOW_IMAGE)),--build-arg BASE=$(AIRFLOW_IMAGE) platform/tracing/airflow,traced-airflow)
+	ELF_IMAGE=$(call traced,el-factory,$(ELF_IMAGE)) DBT_IMAGE=$(call traced,dbt,$(DBT_IMAGE)) AIRFLOW_IMAGE=$(call traced,airflow,$(AIRFLOW_IMAGE)) \
+	  platform/tracing/up.sh $(addprefix -f ,$(AIRFLOW_OVERLAYS))
+
+tracing-down: ## Stop the trace collector, keeping its spans; `make workloads-up airflow-up` puts the normal images back
+	docker compose -f platform/tracing/compose.yaml down
+
 airflow-down: ## Uninstall the Airflow release (keeps the metadata DB, secrets and PV); nothing to do without one
 	helm --kube-context kind-pplk8s uninstall airflow -n airflow --wait --ignore-not-found
 
@@ -393,7 +406,7 @@ lint: ## Lint shell scripts (shellcheck via uvx), the dbt helper scripts, the e2
 	uvx --from shellcheck-py shellcheck -x -P SCRIPTDIR scripts/*.sh platform/*/*.sh platform/helm/airflow/*.sh platform/k8s/*.sh tests/e2e/*.sh tests/images/*.sh tests/monitoring/*.sh
 	cd dbt && uvx ruff@0.17.0 check scripts && uvx ruff@0.17.0 format --check scripts
 	uvx ruff@0.17.0 check platform/compose/bigquery-shim && uvx ruff@0.17.0 format --check platform/compose/bigquery-shim
-	uvx ruff@0.17.0 check --config dbt/ruff.toml tests/e2e/lib && uvx ruff@0.17.0 format --config dbt/ruff.toml --check tests/e2e/lib
+	uvx ruff@0.17.0 check --config dbt/ruff.toml tests/e2e/lib platform/tracing && uvx ruff@0.17.0 format --config dbt/ruff.toml --check tests/e2e/lib platform/tracing
 	$(MAKE) --no-print-directory gcp-validate
 
 # The lab project on GCP (semantic/PLAN.md SL-13, platform/gcp/README.md): validated offline in `make lint`;

@@ -1,0 +1,20 @@
+# The trace collector: a stand-in for Cloud Trace, outside the cluster like every managed service.
+# It keeps each span as one line of OTLP JSON in spans/spans.jsonl.
+name: pplk8s-tracing
+
+services:
+  otel:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    user: "${TRACING_UID:-1000}" # the owner of ./spans
+    ports:
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - ./spans:/spans
+    restart: unless-stopped
+
+networks:
+  default:
+    name: pplk8s
+    external: true
