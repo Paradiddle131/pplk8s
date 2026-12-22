@@ -2,11 +2,17 @@ version: 2
 
 models:
   - name: brz_synthetic_customers
-    description: Customers as landed, cast only. Alias bronze.synthetic_customers. Keeps every run, so customer_id is not unique here.
+    description: Customers as landed, cast only. Alias bronze.synthetic_customers. Keeps every run, so customer_id is not unique here. Name and email are personal data.
     columns:
       - name: customer_id
         description: Natural key; repeated across runs.
         tests: [not_null]
+      - name: name
+        config:
+          meta: {pii: true}
+      - name: email
+        config:
+          meta: {pii: true}
       - name: _run_id
         tests: [not_null]
 

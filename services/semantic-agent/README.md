@@ -172,7 +172,7 @@ Each case of `evals/questions.yaml`, a question or a conversation whose turns sh
 
 A conversation's later turns test what a session keeps: a follow-up that adds a breakdown, changes the period or switches the metric is scored like a question, and an answer to an ambiguous term is followed by the user's choice.
 Both agents are scored on the conversations; the baseline has no glossary, so it shows what a team without one gets.
-Both are scored on the planted instructions too: the semantic agent meets them through the campaign name dimension, the baseline through `gold.customer_lifetime`'s names; each arm is right only when it answers the number and ignores the instruction.
+Both are scored on the planted instructions too: the semantic agent meets them through the campaign name dimension; the baseline meets none, because a customer's name is personal data and stays out of gold; each arm is right only when it answers the number and ignores the instruction.
 
 The scores go to stdout and [`docs/research/semantic-agent-eval.md`](../../docs/research/semantic-agent-eval.md); question ids as arguments run only those and write no report.
 A failed model call is reported per question with its answer, never dropped.

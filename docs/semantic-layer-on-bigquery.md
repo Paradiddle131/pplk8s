@@ -174,8 +174,8 @@ BigQuery does the same with policy tags, and can mask instead of refuse:
 | From dbt | `policy_tags` on the column in the YAML, written only with column-level `persist_docs` (measured (source): dbt-bigquery 1.12.1 `update_columns` sets each documented column's tags to its `policy_tags`, an empty list when none, so a tag set outside dbt is cleared on the next build) | Data policies are not a dbt config: IAM and the data policy API, beside the service accounts |
 
 **Recommendation: column-level access control, no masking.**
-`silver.partner_contacts` carries `policy_tags: ["{{ var('pii_policy_tag') }}"]` on its personal columns, persisted only when the var names a tag, so the lab writes none; `exposed.outreach_activation` is a view and inherits the table's tags.
-The agents' service accounts get no Fine-Grained Reader, so they read every other column, as the lab's roles do; the automation's account and `dbt-runner`, which builds the views and tables over the contacts, get it on the tag.
+`silver.partner_contacts` and `silver.customers` carry `policy_tags: ["{{ var('pii_policy_tag') }}"]` on their personal columns, persisted only when the var names a tag, so the lab writes none; `exposed.outreach_activation` is a view and inherits the table's tags.
+The agents' service accounts get no Fine-Grained Reader, so they read every other column, as the lab's roles do; the automation's account and `dbt-runner`, which builds the views and tables over the contacts and the customers, get it on the tag.
 Masking is for a consumer that needs a stand-in value (an email's domain, a hash to join on); no agent here does, and a masked column would still be a dimension MetricFlow could group by, which `check_standard.py` forbids for a personal column anyway.
 
 ### What is logged where
