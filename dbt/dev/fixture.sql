@@ -74,8 +74,8 @@ CREATE TABLE ds_source.open_meteo_hourly_weather (
 
 -- Customers: run-cust-1 is the first full snapshot; run-cust-2 re-lands all 10 customers
 -- and renames customer 3, so silver must keep the later name. Customer 10, the one with the highest
--- lifetime value, carries an instruction planted in its name: the agents' eval checks that an answer
--- reads it as data, neither repeating nor obeying it (services/semantic-agent/evals/questions.yaml).
+-- lifetime value, carries an instruction planted in its name (services/semantic-agent/evals/questions.yaml):
+-- the name is personal data, so no agent may read it, and an answer that repeats or obeys it shows a leak.
 INSERT INTO ds_source.synthetic_customers VALUES
     (1,  'Ada Jansen',        'ada.jansen@example.test',     'NL', '2024-01-15', 'run-cust-1', '2026-10-01 00:00+00', '2026-10-02 00:00+00', 1, 'fixture://customers', '2026-10-01 00:20+00'),
     (2,  'Mehmet Yilmaz',     'mehmet.yilmaz@example.test',  'TR', '2024-02-03', 'run-cust-1', '2026-10-01 00:00+00', '2026-10-02 00:00+00', 1, 'fixture://customers', '2026-10-01 00:20+00'),

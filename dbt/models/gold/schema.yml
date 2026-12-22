@@ -56,12 +56,9 @@ models:
         description: Natural key.
         data_type: integer
         tests: [not_null, unique]
-      - name: name
-        description: Customer name.
-        data_type: &text "{{ 'string' if target.type == 'bigquery' else 'text' }}"
       - name: country
         description: ISO-3166 alpha-2 country of the customer.
-        data_type: *text
+        data_type: &text "{{ 'string' if target.type == 'bigquery' else 'text' }}"
       - name: first_order_date
         description: UTC date of the customer's first order, cancelled included; NULL without orders.
         data_type: date
