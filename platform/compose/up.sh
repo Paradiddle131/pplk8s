@@ -30,7 +30,8 @@ for _ in $(seq 30); do curl -sf -o /dev/null http://localhost:4480/storage/v1/b 
 
 # Buckets: `staging` for EL Factory's staged pages, `landing` for files producers drop (events on),
 # `airflow-logs` for Airflow's remote task logs (PLAN.md D22). fake-gcs answers 409 when it exists.
-for bucket in staging landing airflow-logs; do
+# `deliveries` holds the files consumers pick up.
+for bucket in staging landing airflow-logs deliveries; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
     -H 'Content-Type: application/json' -d "{\"name\":\"$bucket\"}" \
     'http://localhost:4480/storage/v1/b?project=pplk8s')

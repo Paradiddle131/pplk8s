@@ -34,3 +34,6 @@ dbt/.user.yml
 *.tfstate
 *.tfstate.backup
 *.tfplan
+
+# Spans the trace collector keeps (platform/tracing)
+platform/tracing/spans/

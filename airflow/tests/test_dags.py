@@ -311,3 +311,14 @@ def test_executor_experiment_exists_only_with_kubernetes_executor(bag, monkeypat
     dag = multi.dags["ops_executor_experiment"]
     assert dag.get_task("on_kubernetes").executor == "KubernetesExecutor"
     assert dag.get_task("on_celery").executor is None
+
+
+def test_net_sales_delivery_waits_for_finance_and_writes_one_file_a_day(bag):
+    delivery = bag.dags["net_sales_delivery"]
+    assert delivery.catchup is False
+    wait = delivery.get_task("wait_finance_exposed")
+    export = delivery.get_task("deliver_net_sales")
+    assert wait.product == "finance.exposed"
+    assert wait.task_id in export.upstream_task_ids
+    assert export.bucket == "deliveries"
+    assert "key='day'" in export.filename

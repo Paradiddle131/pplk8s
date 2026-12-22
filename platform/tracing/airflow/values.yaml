@@ -1,0 +1,11 @@
+# Airflow's own tracing: a span for every run, task, try and deferral.
+config:
+  traces:
+    otel_on: "True"
+extraEnv: |
+  - name: OTEL_SERVICE_NAME
+    value: airflow
+  - name: OTEL_TRACES_EXPORTER
+    value: otlp_proto_http
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: http://otel:4318
