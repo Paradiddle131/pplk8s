@@ -17,7 +17,6 @@ select
     order_ts,
     {{ utc_date('order_ts') }} as order_date,
     status,
-    amount,
     currency,
     _run_id,
     _loaded_at
