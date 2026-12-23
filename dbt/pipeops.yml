@@ -1,0 +1,12 @@
+# What PipeOPS can't read from dbt, for the comment on pull requests (.github/workflows/breaks.yaml).
+# The version on the main branch counts.
+stages: {exposed: mart, semantic: mart, legacy: mart, migration: mart}
+unlabelled: public # every row is generated or published by its owner
+
+consumers:
+  - id: metrics_agent
+    name: Metrics agent
+    kind: app
+    domain: metrics
+    description: Answers questions through dbt's metrics.
+    reads: [metrics]

@@ -1,0 +1,45 @@
+# Comments on a pull request which columns go, what still reads them and which dashboards that reaches.
+# Silent when nothing known breaks. PipeOPS does the comparing (docs/pull-requests.md there).
+name: breaks
+
+on:
+  pull_request:
+    paths: ["dbt/**", ".github/workflows/breaks.yaml"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: breaks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      # Stays empty: some models ask the warehouse for its columns while dbt compiles, so there has to be one.
+      warehouse:
+        image: postgres:18.6
+        env: {POSTGRES_USER: warehouse, POSTGRES_PASSWORD: warehouse, POSTGRES_DB: warehouse}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U warehouse" --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Checked out, not named in `uses:`, which would need the owner's login. Follows main: it is the same owner's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/PipeOPS
+          path: .pipeops
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv tool install dbt-core --with-requirements dbt/requirements-postgres.txt
+      - uses: ./.pipeops/breaks
+        env:
+          DBT_HOST: localhost
+        with:
+          dbt: dbt
+          config: dbt/pipeops.yml
+          compile: dbt --quiet compile
