@@ -402,8 +402,9 @@ prometheus-ui: ## Port-forward Prometheus to http://localhost:9090
 ledger: ## Fold the frozen ledger.d/ fragments into LEDGER.md (no new fragments are added)
 	scripts/ledger-fold.sh
 
+# shellcheck is pinned because a new release adds warnings, which would turn this gate red with no change here.
 lint: ## Lint shell scripts (shellcheck via uvx), the dbt helper scripts, the e2e checks' Python helpers and the BigQuery emulator shim (ruff via uvx)
-	uvx --from shellcheck-py shellcheck -x -P SCRIPTDIR scripts/*.sh platform/*/*.sh platform/helm/airflow/*.sh platform/k8s/*.sh tests/e2e/*.sh tests/images/*.sh tests/monitoring/*.sh
+	uvx --from shellcheck-py==0.11.0.1 shellcheck -x -P SCRIPTDIR scripts/*.sh platform/*/*.sh platform/helm/airflow/*.sh platform/k8s/*.sh tests/e2e/*.sh tests/images/*.sh tests/monitoring/*.sh
 	cd dbt && uvx ruff@0.17.0 check scripts && uvx ruff@0.17.0 format --check scripts
 	uvx ruff@0.17.0 check platform/compose/bigquery-shim && uvx ruff@0.17.0 format --check platform/compose/bigquery-shim
 	uvx ruff@0.17.0 check --config dbt/ruff.toml tests/e2e/lib platform/tracing && uvx ruff@0.17.0 format --config dbt/ruff.toml --check tests/e2e/lib platform/tracing
