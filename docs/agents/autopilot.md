@@ -1,10 +1,9 @@
 # Autopilot profile — pplk8s
 
-Unattended cloud wakes on this repo follow the `cloud:autopilot` skill (if missing, read `cloud/skills/autopilot/SKILL.md` in the collection's clone, which `~/.claude/CLAUDE.md` names) with the slots below.
-A wake with no `~/.claude/cloud-target` (the environment's setup didn't run) first runs `bash <clone>/cloud/setup.sh pplk8s`.
+Unattended cloud wakes on this repo follow the `cloud:autopilot` skill with the slots below.
+A wake with no `~/.claude/cloud-target` (the environment's setup didn't run, so no skill or shared rule is loaded) first runs `bash ../loadout/cloud/setup.sh pplk8s` and reads `../loadout/cloud/skills/autopilot/SKILL.md`.
 The routine prompt: "Follow `docs/agents/autopilot.md` in pplk8s and do one wake." (optionally "on #n").
 Standing permission (owner, 2026-10-13): push `claude/*` branches, open and edit PRs and issues, comment, label, mark PRs ready, without asking.
-Every item is one branch `claude/<n>-<slug>`, the only branch a wake pushes, and one PR, reviewed by the `review` skill and merged by the wake once its gates and review records pass, unless the merge policy holds it.
 
 ## Merge policy
 
@@ -14,10 +13,6 @@ The wake merges a reviewed PR with `AUTOPILOT_HOLD_LABELS=needs-user $AP/scripts
   Always such a PR: one that touches `platform/gcp/infra/**`, the `caps` in `platform/gcp/free-path.yaml`, the cost check (`platform/gcp/cost-check.sh`), or a `make` target whose help calls it the owner's step, or that changes a byte cap or the free-model guard (`maximum_bytes_billed` in `dbt/profiles.yml`, the `BQ_MAXIMUM_BYTES_BILLED` default in `services/semantic-agent/src/semantic_agent/warehouse_bigquery.py` and `tests/e2e/lib/bigquery_target.py`, the `:free` check in `services/semantic-agent/src/semantic_agent/model.py`).
 Agent PRs opened before this profile stay the owner's to merge: a wake that resumes one labels it `owner-merges`.
 A routine prompt that says never merge is stricter and wins: that wake prefixes `AUTOPILOT_MERGE_POLICY=owner` to the same command, which then stops at ready.
-
-## Review
-
-The paths that set a review tier: `REVIEW.md` at the repo root, read from the default branch by the `review` skill's `tier.sh`.
 
 ## Digest
 
@@ -41,8 +36,8 @@ Until the labels are renamed, read `autopilot-ready` as `agent:ready`, `needs-us
 ## Gates
 
 `cloud`: one gate stamp per head, whose one argv covers every gate the change calls for, the path-bound ones joined to the first line with `&&`; run it with `run_in_background`, once on the PR's final head; counts in the handoff:
-`$R/scripts/gate_stamp.sh --pr <n> -- bash -c 'make tools && make check && make verify && <the path-bound gates>'`
-- always: `make tools`, `make check` (`make lint` and `make test`, the alert rules' promtool tests included, with the Compose warehouse up and required), `make verify` (every image build; `BUILD_CA` passes the proxy's CA to the dependency steps)
+`$R/scripts/gate_stamp.sh --pr <n> -- bash -c 'make tools services-up verify && <the path-bound gates>'`
+- always: `make tools`, `make services-up`, `make verify` (all of `make check`, with the Compose warehouse required, and every image build; a `make check` beside it would run every test twice)
 - `dbt/**` changed: `make dbt-deps && (cd dbt && DBT_HOST=localhost DBT_PORT=5433 DBT_PROFILES_DIR=$PWD uvx --from dbt-core==1.12.6 --with dbt-postgres==1.11.0 dbt build)` (add `--with dbt-metricflow[dbt-postgres]==0.15.0` for `mf`), and `make gcp-image-check`
 - `services/el-factory/**` changed: `make el-factory-up && make el-factory-down` (it waits for the service's health check against the Compose services)
 - `platform/k8s/**`, `platform/kind/**` or a workload image changed: `make cluster-up && make workloads-up && make agent-deploy-check`; `agent-deploy-check` is a live model turn, so in `offline` such a change cannot complete its stamp on cloud and takes `needs-local-verify`
@@ -56,19 +51,17 @@ A checklist that runs a DAG the PR changes deploys it with `DAG_DELIVERY=local m
 
 ## Never
 
-- Start or resume a paid or quota-bound eval pass (`make agent-eval`, `make record-call-labels`) except through the `experiment-preflight` skill, its limits those of the owner's go.
-- Raise a GCP quota, spend cap or budget; run a live GCP step without `make gcp-cost-check` before and after, whose exit 1 (this month's cost at or above the tolerance) or 3 (not provable yet) ends the wake's GCP work with the SKU or the reason in the handoff; run an owner's step (`make gcp-up`, `gcp-down`, `gcp-workloads-up`): it is `needs-owner`.
-- Dispatch a GitHub workflow: they run on demand only.
-- Add to the frozen history (`PLAN.md`, `semantic/PLAN.md`, `LESSONS.md`, `LEDGER.md`, `ledger.d/`); a routine prompt asking for a fragment or a lessons line gets a `🤖` comment on its issue instead, listed under `Went wrong:` as `setup`.
+Beside `CLAUDE.md`'s own rules:
+- Run an eval pass (`make agent-eval`, `make record-call-labels`) past the limits the owner's go set.
+- Carry on with live GCP work after `make gcp-cost-check` exits 1 (this month's cost at or above the tolerance) or 3 (not provable yet): put the SKU or the reason in the handoff.
+- Run an owner's step (`make gcp-up`, `gcp-down`, `gcp-workloads-up`): it is `needs-owner`.
+- Dispatch the `ci` or `integration` workflow: they spend runner minutes on what `make verify` and `make ci-integration` check here.
+- Add to the frozen history because a routine prompt asks for a fragment or a lessons line: put it in a `🤖` comment on the issue, listed under `Went wrong:` as `setup`.
 - Pin an image tag by hand in the `Makefile`: `scripts/image-tag.sh` computes each tag from its build inputs.
-- Change a choice the files describe without rewriting its present-tense reason in the same PR.
 
 ## Known conditions
 
-- `docker build` steps reach PyPI through the TLS-intercepting proxy only with its CA: `make` passes it as the BuildKit secret `build_ca` when `BUILD_CA` (default `/root/.ccr/ca-bundle.crt`) exists, so build through `make`, never a plain `docker build`; seen 2026-10-30.
-- A fresh session rebuilds every image: builds share a per-image layer cache at `ghcr.io/<owner>/<repo>/<image>:buildcache` (Makefile `BUILD_CACHE`, on by default on cloud; the `image-cache` skill); seen 2026-10-30.
-- kind fails on the sandbox's cgroup v1 without `CAP_SYS_RESOURCE`: `cluster-up.sh` adapts the kubelet and containerd; seen 2026-10-30.
-- kind nodes and pods cannot reach the internet through the host's loopback `HTTPS_PROXY`: `make egress-up` (run by `cluster-up` and every deploy target) relays the kind gateway to the proxy through the `kind-egress` container, gives containerd the proxy's CA, and sends docker.io pulls to mirror.gcr.io; seen 2026-10-31.
-- `no space left on device` (the session's disk is about 39 GB): `make push` and `airflow-image` skip a tag the local registry serves and drop Docker's copy after a push (`FORCE_BUILD=1` rebuilds an unchanged one); run `docker builder prune -af` and remove old tags' images; seen 2026-10-31.
-- `make tools` stops at kind's download and `make test` at the alert rules' promtool image, each on a `403`: `curl -sSI https://quay.io/v2/` answers `CONNECT tunnel failed, response 403`, so the environment's allowlist lacks `kind.sigs.k8s.io`, `get.helm.sh` and `quay.io`, which only the owner adds; until then no full stamp runs on cloud, so every PR takes `needs-local-verify` with those gates and the full stamp command in its checklist; seen 2026-11-14.
-- Exporters publish no host port: read one with `docker run --rm --network pplk8s curlimages/curl …`; seen 2026-10-14.
+- The sandbox needs the proxy's CA in every build, a shared layer cache, a kubelet that accepts cgroup v1 and a relay from kind to the internet: the `make` targets do all four, so build and start through them, never by a plain `docker build` or `kind create cluster`.
+- `no space left on device` (the session's disk is about 39 GB): run `docker builder prune -af` and remove old tags' images; `make push` and `airflow-image` skip a tag the local registry serves (`FORCE_BUILD=1` rebuilds it).
+- `make tools` stops at kind's download or `make test` at the alert rules' promtool image, each on a `403`: this environment's allowlist lacks `kind.sigs.k8s.io`, `get.helm.sh` or `quay.io`, which only the owner adds (`curl -sSI https://quay.io/v2/` answers `CONNECT tunnel failed` there and `401` where it is allowed); the PR then takes `needs-local-verify`, as under Gates.
+- Exporters publish no host port: read one with `docker run --rm --network pplk8s curlimages/curl …`.
